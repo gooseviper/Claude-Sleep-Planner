@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b3fd6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sleep Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Layover Sleep Planner</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f5f6f8;--card:#ffffff;--text:#14181f;--muted:#5d6675;--line:#e1e5ec;
+  --accent:#4b3fd6;--accent-text:#ffffff;
+  --ok-bg:#dcf5e4;--ok:#16693a;--warn-bg:#fff0cc;--warn:#8a5a00;--bad-bg:#fde0e0;--bad:#9b1c1c;
+  --sleep:#e9e7ff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1218;--card:#1a1f29;--text:#eef1f6;--muted:#9aa4b5;--line:#2a313e;
+    --accent:#8e85ff;--accent-text:#0f1218;
+    --ok-bg:#12351f;--ok:#7fe0a3;--warn-bg:#3a2d0c;--warn:#ffd36b;--bad-bg:#401818;--bad:#ff9d9d;
+    --sleep:#26244a;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1218;--card:#1a1f29;--text:#eef1f6;--muted:#9aa4b5;--line:#2a313e;
+  --accent:#8e85ff;--accent-text:#0f1218;
+  --ok-bg:#12351f;--ok:#7fe0a3;--warn-bg:#3a2d0c;--warn:#ffd36b;--bad-bg:#401818;--bad:#ff9d9d;
+  --sleep:#26244a;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:22px;margin:4px 0 14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:10px}
+.row>label{flex:1;display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+select{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%}
+.btn{display:block;width:100%;margin-top:12px;padding:14px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-text);font:inherit;font-weight:600;text-align:center;cursor:pointer}
+.btn input{display:none}
+#status{margin:10px 2px;color:var(--muted);font-size:14px}
+#status.err{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:18px;margin:0 0 2px}
+.small{font-size:13px;color:var(--muted)}
+.sleep{background:var(--sleep);border-radius:10px;padding:10px 12px;margin-top:10px}
+.sleep .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.sleep .t{font-size:17px;font-weight:600;margin:2px 0}
+.sleep .h{font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:3px 8px;border-radius:99px;font-weight:600}
+.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+.none{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-weight:600}
+.note{font-size:12px;color:var(--muted);margin-top:8px;font-style:italic}
+.foot{font-size:12px;color:var(--muted);margin-top:16px}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;margin-top:10px;font:12px/1.3 ui-monospace,Menlo,monospace;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.tzsel{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>😴 Layover Sleep Planner</h1>
+  <div class="panel">
+    <div class="row">
+      <label>Sleep per period
+        <select id="hours"></select>
+      </label>
+      <label>Home time zone
+        <select id="home"></select>
+      </label>
+    </div>
+    <label class="btn">Upload trip recap screenshot(s)
+      <input id="file" type="file" accept="image/*" multiple>
+    </label>
+  </div>
+  <details id="rawbox" class="panel">
+    <summary>Or paste recap text / fix what was read</summary>
+    <textarea id="txt" rows="8" placeholder="Paste the trip recap rows here, or check what the screenshot reader found."></textarea>
+    <button id="go" class="btn" type="button">Make plan from text</button>
+  </details>
+  <div id="status"></div>
+  <div id="out"></div>
+  <p class="foot">Sleep starts 1 hr after hotel drop-off and ends at least 1 hr before pickup. A 2 to 4 hr nap is added before pickup only when you would otherwise be awake 10+ hrs. Standby hotel (STH) periods are treated as work. Check the hotel windows against your recap.</p>
+</main>
+<script>
+(function(){
+  var HOMES=[["America/Phoenix","Arizona"],["America/Los_Angeles","Pacific"],["America/Denver","Mountain"],["America/Chicago","Central"],["America/New_York","Eastern"],["America/Anchorage","Alaska"],["Pacific/Honolulu","Hawaii"]];
+  var MIN=60000,HR=3600000;
+  var BUF_IN=60*MIN,BUF_OUT=60*MIN,GAP=2*HR,MIN_PERIOD=90*MIN,IDEAL_MID=2;
+  var hoursEl=document.getElementById("hours"),homeEl=document.getElementById("home"),
+      fileEl=document.getElementById("file"),statusEl=document.getElementById("status"),outEl=document.getElementById("out");
+  var parsed=null;
+
+  for(var h=4;h<=10;h+=0.5){var o=document.createElement("option");o.value=h;o.textContent=h+" hours";hoursEl.appendChild(o);}
+  HOMES.forEach(function(p){var o=document.createElement("option");o.value=p[0];o.textContent=p[1];homeEl.appendChild(o);});
+  hoursEl.value="8";homeEl.value="America/Phoenix";
+  try{
+    var s=JSON.parse(localStorage.getItem("lsp")||"{}");
+    if(s.h)hoursEl.value=s.h; if(s.z)homeEl.value=s.z;
+  }catch(e){}
+  function save(){try{localStorage.setItem("lsp",JSON.stringify({h:hoursEl.value,z:homeEl.value}));}catch(e){}}
+  hoursEl.onchange=homeEl.onchange=function(){save();render();};
+
+  function setStatus(t,err){statusEl.textContent=t||"";statusEl.className=err?"err":"";}
+
+  /* ---------- time zone helpers ---------- */
+  var dtfCache={};
+  function dtf(tz){return dtfCache[tz]||(dtfCache[tz]=new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric"}));}
+  function offset(ms,tz){
+    var o={};dtf(tz).formatToParts(new Date(ms)).forEach(function(x){o[x.type]=x.value;});
+    return Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute,+o.second)-Math.floor(ms/1000)*1000;
+  }
+  function toUtc(str,tz){
+    var m=String(str).match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/);
+    if(!m)throw new Error("bad time");
+    var g=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+    var t=g-offset(g,tz);t=g-offset(t,tz);return t;
+  }
+  function fmtT(ms,tz){return new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit"}).format(new Date(ms));}
+  function fmtDT(ms,tz){return new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(ms));}
+  function hourOf(ms,tz){var o={};dtf(tz).formatToParts(new Date(ms)).forEach(function(x){o[x.type]=x.value;});return (+o.hour%24)+(+o.minute)/60;}
+  function dur(ms){var m=Math.round(ms/MIN),h=Math.floor(m/60),r=m%60;return h+"h"+(r?" "+r+"m":"");}
+
+  /* ---------- planning ---------- */
+  function subtract(list,cut){
+    var out=[];
+    list.forEach(function(iv){
+      if(cut[1]<=iv[0]||cut[0]>=iv[1]){out.push(iv);return;}
+      if(cut[0]>iv[0])out.push([iv[0],cut[0]]);
+      if(cut[1]<iv[1])out.push([cut[1],iv[1]]);
+    });
+    return out;
+  }
+  function pick(free,L,minLen,home,maxShift){
+    var best=null;
+    function cand(s,e){
+      var mid=hourOf((s+e)/2,home),d=((mid-IDEAL_MID+36)%24)-12;
+      if(maxShift!=null&&Math.abs(d)>maxShift)return;
+      var short=Math.max(0,L-(e-s));
+      if(!best||short<best.short-MIN||(Math.abs(short-best.short)<=MIN&&Math.abs(d)<Math.abs(best.d)-0.01))best={s:s,e:e,short:short,d:d};
+    }
+    free.forEach(function(iv){
+      var len=iv[1]-iv[0];
+      if(len<minLen)return;
+      if(len<=L){cand(iv[0],iv[1]);return;}
+      var st;
+      for(st=iv[0];st+L<=iv[1];st+=15*MIN)cand(st,st+L);
+      cand(iv[1]-L,iv[1]);
+    });
+    return best;
+  }
+  function planOne(l,L,home){
+    var A=toUtc(l.hotel_arrive,l.tz),B=toUtc(l.hotel_depart,l.tz);
+    var res={A:A,B:B,periods:[]};
+    var free=[[A+BUF_IN,B-BUF_OUT]];
+    (l.blocks||[]).forEach(function(b){
+      try{free=subtract(free,[toUtc(b.start,l.tz),toUtc(b.end,l.tz)]);}catch(e){}
+    });
+    free=free.filter(function(iv){return iv[1]-iv[0]>=15*MIN;});
+    var main=pick(free,L,15*MIN,home);
+    if(!main)return res;
+    res.periods.push(main);
+    var rest=subtract(free,[main.s-GAP,main.e+GAP]);
+    var second=pick(rest,L,MIN_PERIOD,home,2);
+    if(second&&second.short>MIN)second=null;
+    
+    if(second)res.periods.push(second);
+    var lastEnd=Math.max.apply(null,res.periods.map(function(x){return x.e;}));
+    var maxEnd=Math.max.apply(null,free.map(function(g){return g[1];}));
+    var iv=free.filter(function(f){return f[1]===maxEnd;})[0];
+    var gap=iv[1]-lastEnd,nl=gap>=14*HR?4*HR:gap>=12*HR?3*HR:gap>=10*HR?2*HR:0;
+    if(nl&&iv[1]-nl>=iv[0]&&iv[1]-nl>=lastEnd+4*HR)res.periods.push({s:iv[1]-nl,e:iv[1],short:0,d:0,nap:true});
+    res.periods.sort(function(a,b){return a.s-b.s;});
+    return res;
+  }
+
+  /* ---------- rendering ---------- */
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function chip(t,c){return el("span","chip "+c,t);}
+  function render(){
+    outEl.textContent="";
+    if(!parsed)return;
+    var L=parseFloat(hoursEl.value)*HR,home=homeEl.value;
+    var homeName=HOMES.filter(function(p){return p[0]===home;})[0][1];
+    if(!parsed.length){setStatus("No layovers found in that screenshot.",true);return;}
+    parsed.forEach(function(l0,i){
+      var l=Object.assign({},l0,{tz:l0.tz||tzOverride[l0.airport]});
+      var card=el("div","card");
+      var title=(l.city||"Layover")+(l.airport&&l.airport!==l.city?" ("+l.airport+")":"");
+      card.appendChild(el("h2",null,(i+1)+". "+title));
+      if(!l.tz){
+        card.appendChild(el("div","small","I do not know the time zone for "+l.airport+". Pick it to see the plan."));
+        var sel=document.createElement("select");sel.className="tzsel";
+        var o0=document.createElement("option");o0.value="";o0.textContent="Choose time zone…";sel.appendChild(o0);
+        ZONE_LIST.forEach(function(z){var o=document.createElement("option");o.value=z[0];o.textContent=z[1];sel.appendChild(o);});
+        sel.onchange=function(){if(!sel.value)return;tzOverride[l.airport]=sel.value;try{localStorage.setItem("lsp_tz",JSON.stringify(tzOverride));}catch(e){}render();};
+        card.appendChild(sel);outEl.appendChild(card);return;
+      }
+      var p;
+      try{p=planOne(l,L,home);}catch(e){card.appendChild(el("div","none","Could not read times for this layover."));outEl.appendChild(card);return;}
+      card.appendChild(el("div","small","Hotel: "+fmtDT(p.A,l.tz)+" → "+fmtDT(p.B,l.tz)+" local · "+dur(p.B-p.A)));
+      (l.blocks||[]).forEach(function(b){
+        try{card.appendChild(el("div","small",(b.label||"Work")+" (no sleep): "+fmtDT(toUtc(b.start,l.tz),l.tz)+" → "+fmtDT(toUtc(b.end,l.tz),l.tz)));}catch(e){}
+      });
+      if(!p.periods.length){
+        card.appendChild(el("div","none","No usable sleep window here."));
+      }
+      p.periods.forEach(function(s,k){
+        var len=s.e-s.s;
+        var box=el("div","sleep");
+        var label=s.nap?"Nap":(p.periods.filter(function(x){return !x.nap;}).length>1?"Sleep "+(k+1):"Sleep");
+        box.appendChild(el("div","lbl",label+" · "+dur(len)));
+        box.appendChild(el("div","t",fmtDT(s.s,l.tz)+" → "+fmtT(s.e,l.tz)));
+        box.appendChild(el("div","h",homeName+" time: "+fmtT(s.s,home)+" → "+fmtT(s.e,home)));
+        var chips=el("div","chips");
+        if(s.nap)chips.appendChild(chip("Nap before pickup","ok"));
+        else if(s.short>MIN)chips.appendChild(chip("Short by "+dur(s.short),"warn"));
+        else chips.appendChild(chip("Full "+(L/HR)+"h","ok"));
+        var d=s.d,ad=Math.abs(d);
+        if(s.nap){}else if(ad<0.5)chips.appendChild(chip("On home schedule","ok"));
+        else chips.appendChild(chip(ad.toFixed(1).replace(".0","")+"h "+(d>0?"later":"earlier")+" than home",ad<=2?"ok":ad<=4?"warn":"bad"));
+        box.appendChild(chips);
+        card.appendChild(box);
+      });
+      if(l.note)card.appendChild(el("div","note",l.note));
+      outEl.appendChild(card);
+    });
+    setStatus("");
+  }
+
+  /* ---------- reading the recap ---------- */
+  var TZ={};
+  ("ANC:America/Anchorage,FAI:America/Anchorage,HNL:Pacific/Honolulu,OGG:Pacific/Honolulu,KOA:Pacific/Honolulu,LIH:Pacific/Honolulu,GUM:Pacific/Guam,"+
+   "LAX:America/Los_Angeles,ONT:America/Los_Angeles,SFO:America/Los_Angeles,OAK:America/Los_Angeles,SJC:America/Los_Angeles,SEA:America/Los_Angeles,PDX:America/Los_Angeles,SAN:America/Los_Angeles,LAS:America/Los_Angeles,SMF:America/Los_Angeles,GEG:America/Los_Angeles,"+
+   "PHX:America/Phoenix,DEN:America/Denver,SLC:America/Denver,ABQ:America/Denver,BOI:America/Boise,ELP:America/Denver,"+
+   "DFW:America/Chicago,DAL:America/Chicago,IAH:America/Chicago,HOU:America/Chicago,AUS:America/Chicago,SAT:America/Chicago,MEM:America/Chicago,ORD:America/Chicago,MDW:America/Chicago,MSP:America/Chicago,STL:America/Chicago,MCI:America/Chicago,OMA:America/Chicago,MSY:America/Chicago,BNA:America/Chicago,OKC:America/Chicago,TUL:America/Chicago,"+
+   "IND:America/Indiana/Indianapolis,CVG:America/New_York,CLE:America/New_York,CMH:America/New_York,DTW:America/Detroit,ATL:America/New_York,CLT:America/New_York,RDU:America/New_York,MIA:America/New_York,FLL:America/New_York,MCO:America/New_York,TPA:America/New_York,JAX:America/New_York,EWR:America/New_York,JFK:America/New_York,LGA:America/New_York,BOS:America/New_York,PHL:America/New_York,PIT:America/New_York,IAD:America/New_York,DCA:America/New_York,BWI:America/New_York,SDF:America/New_York,"+
+   "YYZ:America/Toronto,YUL:America/Toronto,YVR:America/Vancouver,YYC:America/Edmonton,MEX:America/Mexico_City,GDL:America/Mexico_City,PTY:America/Panama,BOG:America/Bogota,LIM:America/Lima,SCL:America/Santiago,GRU:America/Sao_Paulo,VCP:America/Sao_Paulo,EZE:America/Argentina/Buenos_Aires,SJU:America/Puerto_Rico,"+
+   "CDG:Europe/Paris,LGG:Europe/Brussels,BRU:Europe/Brussels,CGN:Europe/Berlin,FRA:Europe/Berlin,LEJ:Europe/Berlin,MUC:Europe/Berlin,AMS:Europe/Amsterdam,LHR:Europe/London,STN:Europe/London,EMA:Europe/London,MAN:Europe/London,DUB:Europe/Dublin,MXP:Europe/Rome,FCO:Europe/Rome,MAD:Europe/Madrid,BCN:Europe/Madrid,ZRH:Europe/Zurich,VIE:Europe/Vienna,ARN:Europe/Stockholm,CPH:Europe/Copenhagen,HEL:Europe/Helsinki,WAW:Europe/Warsaw,BUD:Europe/Budapest,ATH:Europe/Athens,IST:Europe/Istanbul,SAW:Europe/Istanbul,"+
+   "DXB:Asia/Dubai,AUH:Asia/Dubai,DOH:Asia/Qatar,BAH:Asia/Bahrain,RUH:Asia/Riyadh,TLV:Asia/Jerusalem,DEL:Asia/Kolkata,BOM:Asia/Kolkata,BLR:Asia/Kolkata,CCU:Asia/Kolkata,"+
+   "BKK:Asia/Bangkok,HAN:Asia/Bangkok,SGN:Asia/Ho_Chi_Minh,CGK:Asia/Jakarta,SIN:Asia/Singapore,KUL:Asia/Kuala_Lumpur,MNL:Asia/Manila,CEB:Asia/Manila,"+
+   "HKG:Asia/Hong_Kong,CAN:Asia/Shanghai,PVG:Asia/Shanghai,SHA:Asia/Shanghai,PEK:Asia/Shanghai,PKX:Asia/Shanghai,SZX:Asia/Shanghai,CTU:Asia/Shanghai,TPE:Asia/Taipei,KHH:Asia/Taipei,"+
+   "ICN:Asia/Seoul,GMP:Asia/Seoul,NRT:Asia/Tokyo,HND:Asia/Tokyo,KIX:Asia/Tokyo,NGO:Asia/Tokyo,FUK:Asia/Tokyo,"+
+   "SYD:Australia/Sydney,MEL:Australia/Melbourne,BNE:Australia/Brisbane,PER:Australia/Perth,AKL:Pacific/Auckland,"+
+   "JNB:Africa/Johannesburg,CPT:Africa/Johannesburg,NBO:Africa/Nairobi,ADD:Africa/Addis_Ababa,CAI:Africa/Cairo,LOS:Africa/Lagos").split(",").forEach(function(p){var a=p.split(":");TZ[a[0]]=a[1];});
+  var ZONE_LIST=[["America/Anchorage","Alaska"],["Pacific/Honolulu","Hawaii"],["America/Los_Angeles","US Pacific"],["America/Phoenix","Arizona"],["America/Denver","US Mountain"],["America/Chicago","US Central"],["America/New_York","US Eastern"],["America/Mexico_City","Mexico City"],["America/Sao_Paulo","Brazil"],["Europe/London","London"],["Europe/Paris","Central Europe"],["Europe/Istanbul","Istanbul"],["Asia/Dubai","Dubai"],["Asia/Kolkata","India"],["Asia/Bangkok","Bangkok / Hanoi"],["Asia/Singapore","Singapore"],["Asia/Shanghai","China"],["Asia/Hong_Kong","Hong Kong"],["Asia/Taipei","Taipei"],["Asia/Seoul","Seoul"],["Asia/Tokyo","Japan"],["Australia/Sydney","Sydney"],["Pacific/Auckland","New Zealand"],["Pacific/Guam","Guam"]];
+  var tzOverride={};
+  try{tzOverride=JSON.parse(localStorage.getItem("lsp_tz")||"{}");}catch(e){}
+
+  var MON={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
+  function p2(n){return (n<10?"0":"")+n;}
+  var DATE_RE=/([0-9@QOoDI©®]{2})([A-Z0@\]|!]{3,4})([0-9]{2})(?![0-9])/;
+  function normMon(raw){
+    var r=raw.replace(/@/g,"").replace(/\]/g,"J").replace(/[|!]/g,"I");
+    if(MON[r])return r;
+    var a=r.replace(/0/g,"O");
+    if(MON[a])return a;
+    var b=r.replace(/0/g,"");
+    return MON[b]?b:null;
+  }
+  function findDate(line){
+    var m=line.match(DATE_RE);
+    if(!m)return null;
+    var day=m[1].replace(/[@QOoD©®]/g,"0").replace(/I/g,"1"),mon=normMon(m[2]);
+    if(!mon||+day<1||+day>31)return null;
+    return {day:+day,mon:MON[mon],yr:2000+(+m[3]),end:m.index+m[0].length,start:m.index};
+  }
+  function isoD(d,hhmm,plus){
+    var t=("0000"+String(hhmm).replace(/\D/g,"")).slice(-4);
+    var u=new Date(Date.UTC(d.yr,d.mon-1,d.day+(plus||0)));
+    return u.getUTCFullYear()+"-"+p2(u.getUTCMonth()+1)+"-"+p2(u.getUTCDate())+"T"+t.slice(0,2)+":"+t.slice(2);
+  }
+  function times(s){
+    var out=[],m,re=/(?:^|[^0-9])([0-2][0-9][0-5][0-9])(?![0-9])/g;
+    while((m=re.exec(s)))out.push(m[1]);
+    return out;
+  }
+  function parseText(text){
+    var rows=[];
+    String(text||"").toUpperCase().split(/\r?\n/).forEach(function(line){
+      var d=findDate(line);
+      if(!d)return;
+      var before=line.slice(0,d.start),after=line.slice(d.end);
+      if(/Trip show|End date|Shows in/i.test(line))return;
+      if(/\bGT\b/.test(before)||/^\W*GT\b/.test(line)){
+        var t=times(after);
+        if(t.length>=2)rows.push({type:"GT",d:d,dprt:t[0],arrv:t[1],text:after});
+        return;
+      }
+      if(/HOTEL/.test(before)||/^\W*\S?\s*HOTEL\b/.test(line)){
+        rows.push({type:"HOTEL",d:d,text:after});return;
+      }
+      var od=(before+" "+after).match(/\b([A-Z0]{3})\s*[-–—_~=]+\s*([A-Z0]{3})\b/);
+      if(od){
+        var a=after.slice(after.indexOf(od[0])+od[0].length),t2=times(a);
+        if(t2.length<2)return;
+        var sth=/STH/.test(before);
+        rows.push({type:sth?"STH":"FLT",d:d,org:od[1].replace(/0/g,"O"),dst:od[2].replace(/0/g,"O"),dprt:t2[0],arrv:t2[1],text:""});
+      }
+    });
+    return rows;
+  }
+  function over(r){return (+r.arrv)<(+r.dprt)?1:0;}
+  function build(rows){
+    var out=[],seg=[],dst=null;
+    function close(){
+      if(!dst)return;
+      var hot=seg.filter(function(x){return x.type==="HOTEL";})[0];
+      if(!hot||/CANCEL/.test(hot.text||""))return;
+      var gts=seg.filter(function(x){return x.type==="GT";});
+      if(gts.length<2)return;
+      var gi=gts[0],go=gts[gts.length-1];
+      var blocks=[];
+      seg.forEach(function(x){
+        if(x.type==="STH")blocks.push({label:"STH",start:isoD(x.d,x.dprt,0),end:isoD(x.d,x.arrv,over(x))});
+      });
+      var notes=[];
+      if(/CANCEL/.test(gi.text||""))notes.push("GT to hotel was cancelled; using the scheduled drop-off time.");
+      if(/CANCEL/.test(go.text||""))notes.push("GT back was cancelled; using the scheduled pickup time.");
+      var A=isoD(gi.d,gi.arrv,over(gi)),B=isoD(go.d,go.dprt,0);
+      if((Date.parse(B+":00Z")-Date.parse(A+":00Z"))>80*3600000)notes.push("This stay is over 80 hours, so a line may have been misread. Check the text box.");
+      out.push({city:dst,airport:dst,tz:TZ[dst]||null,hotel_arrive:A,hotel_depart:B,blocks:blocks,note:notes.join(" ")});
+    }
+    rows.forEach(function(x){
+      if(x.type==="FLT"){close();seg=[];dst=x.dst;}else seg.push(x);
+    });
+    close();
+    return out;
+  }
+  function usable(l){
+    var tz=l.tz||tzOverride[l.airport];
+    if(!tz)return true;
+    try{return toUtc(l.hotel_depart,tz)>toUtc(l.hotel_arrive,tz);}catch(e){return false;}
+  }
+
+  /* ---------- OCR ---------- */
+  var tessPromise=null;
+  function abs(p){return new URL(p,location.href.split("#")[0]).href;}
+  function loadTess(){
+    if(window.Tesseract)return Promise.resolve();
+    if(tessPromise)return tessPromise;
+    tessPromise=new Promise(function(res,rej){
+      var s=document.createElement("script");
+      s.src=abs("vendor/tesseract.min.js");
+      s.onload=res;s.onerror=function(){tessPromise=null;rej(new Error("load"));};
+      document.head.appendChild(s);
+    });
+    return tessPromise;
+  }
+  function ocrFiles(files){
+    return loadTess().then(function(){
+      return Tesseract.createWorker("eng",1,{
+        workerPath:abs("vendor/worker-wrap.js"),
+        corePath:abs("vendor/tesseract-core-lstm.wasm.js"),
+        langPath:abs("vendor/lang"),
+        workerBlobURL:false,gzip:false,cacheMethod:"none",
+        logger:function(m){
+          if(m&&m.status==="recognizing text")setStatus("Reading screenshot… "+Math.round((m.progress||0)*100)+"%");
+          else if(m&&m.status)setStatus("Preparing reader… ("+m.status+")");
+        }});
+    }).then(function(worker){
+      return worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){
+        var txt="",chain=Promise.resolve();
+        files.forEach(function(f){
+          chain=chain.then(function(){return worker.recognize(f);}).then(function(r){txt+=(r&&r.data&&r.data.text||"")+"\n";});
+        });
+        return chain.then(function(){return worker.terminate();}).then(function(){return txt;});
+      });
+    });
+  }
+
+  /* ---------- wire up ---------- */
+  var textEl=document.getElementById("txt");
+  function planFromText(){
+    var rows=parseText(textEl.value);
+    parsed=build(rows).filter(usable);
+    outEl.textContent="";
+    if(!parsed.length){
+      setStatus(rows.length?"I read the table but found no layovers with an active hotel. Check the text below.":"I could not find any trip rows. Check the text below or try a clearer screenshot.",true);
+      return;
+    }
+    render();
+  }
+  document.getElementById("go").onclick=planFromText;
+  fileEl.onchange=function(){
+    var files=Array.prototype.slice.call(fileEl.files||[]);
+    if(!files.length)return;
+    outEl.textContent="";parsed=null;
+    setStatus("Loading the screenshot reader…");
+    ocrFiles(files).then(function(t){
+      textEl.value=t;
+      document.getElementById("rawbox").open=false;
+      setStatus("");
+      planFromText();
+    }).catch(function(){
+      setStatus("The screenshot reader could not load. Check your connection, or paste the recap text below instead.",true);
+      document.getElementById("rawbox").open=true;
+    });
+    fileEl.value="";
+  };
+})();
+try{if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
+</script>
+</body>
+</html>
